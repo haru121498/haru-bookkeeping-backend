@@ -1,0 +1,50 @@
+services:
+  db:
+    image: mysql:8.0
+    container_name: haru-mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${DB_PASSWORD:-haru123}
+      MYSQL_DATABASE: ${DB_NAME:-haru_bookkeeping}
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+    ports:
+      - "3306:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+      - ./sql/init.sql:/docker-entrypoint-initdb.d/01-init.sql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  app:
+    build: .
+    container_name: haru-api
+    restart: unless-stopped
+    ports:
+      - "5001:5000"
+    environment:
+      - SECRET_KEY=${SECRET_KEY}
+      - DB_HOST=db
+      - DB_PORT=3306
+      - DB_USER=${DB_USER:-root}
+      - DB_PASSWORD=${DB_PASSWORD}
+      - DB_NAME=${DB_NAME:-haru_bookkeeping}
+      - WX_APPID=${WX_APPID:-}
+      - WX_SECRET=${WX_SECRET:-}
+      - WX_TEMPLATE_MONTH=${WX_TEMPLATE_MONTH:-}
+      - WX_TEMPLATE_QUARTER=${WX_TEMPLATE_QUARTER:-}
+      - WX_TEMPLATE_YEAR=${WX_TEMPLATE_YEAR:-}
+      - JWT_EXPIRE_HOURS=${JWT_EXPIRE_HOURS:-720}
+      - FLASK_DEBUG=0
+      - ENABLE_DEV_LOGIN=0
+      - ENABLE_SCHEDULER=${ENABLE_SCHEDULER:-1}
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  mysql_data:
